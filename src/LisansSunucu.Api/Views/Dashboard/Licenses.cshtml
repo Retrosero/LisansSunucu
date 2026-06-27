@@ -1,0 +1,268 @@
+@{
+    ViewData["Title"] = "Lisanslar";
+    Layout = "_Layout";
+}
+
+<div class="page-header d-flex justify-content-between align-items-start">
+    <div>
+        <h1>Lisanslar</h1>
+        <p class="text-muted mb-0">Tüm lisansları yönetin ve takip edin</p>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newLicenseModal">
+        <i class="bi bi-plus-lg me-1"></i> Yeni Lisans
+    </button>
+</div>
+
+<!-- Expiring Licenses Alert -->
+<div class="alert alert-warning mb-4" id="expiringAlert" style="display: none;">
+    <i class="bi bi-clock me-2"></i>
+    <strong id="expiringCount">0</strong> lisans önümüzdeki 7 gün içinde süresi dolacak!
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-label">Toplam Lisans</div>
+            <div class="stat-value" id="statTotal">-</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-label">Aktif</div>
+            <div class="stat-value text-success" id="statActive">-</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-label">Süresi Dolmuş</div>
+            <div class="stat-value text-danger" id="statExpired">-</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-label">Yakında Dolacak (7 gün)</div>
+            <div class="stat-value text-warning" id="statExpiring">-</div>
+        </div>
+    </div>
+</div>
+
+<div class="card-modern">
+    <div class="table-responsive">
+        <table class="table table-modern">
+            <thead>
+                <tr>
+                    <th>Lisans Anahtarı</th>
+                    <th>Firma</th>
+                    <th>Tip</th>
+                    <th>Durum</th>
+                    <th>Bitiş Tarihi</th>
+                    <th>Kalan Gün</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="licensesTable">
+                <tr>
+                    <td colspan="7" class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <span class="ms-2">Yükleniyor...</span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- New License Modal -->
+<div class="modal fade" id="newLicenseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-key me-2"></i>Yeni Lisans Oluştur</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="newLicenseForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Firma *</label>
+                        <select name="CompanyId" class="form-select" required id="companySelect">
+                            <option value="">Firma seçin...</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Lisans Tipi *</label>
+                        <select name="Type" class="form-select" required>
+                            <option value="0">Trial (14 gün)</option>
+                            <option value="1">Standard (1 yıl)</option>
+                            <option value="2">Premium (1 yıl)</option>
+                            <option value="3">Enterprise (5 yıl)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Özel Bitiş Tarihi (opsiyonel)</label>
+                        <input type="date" name="ExpiryDate" class="form-control">
+                        <small class="text-muted">Boş bırakırsanız tip'e göre otomatik hesaplanır</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notlar</label>
+                        <textarea name="Notes" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i> Oluştur
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let allLicenses = [];
+    
+    async function loadLicenses() {
+        try {
+            const response = await fetch('/api/Licenses');
+            allLicenses = await response.json();
+            
+            // Stats
+            const active = allLicenses.filter(l => l.status === 'Active').length;
+            const expired = allLicenses.filter(l => l.status === 'Expired').length;
+            const expiring = allLicenses.filter(l => l.status === 'Active' && l.daysRemaining <= 7 && l.daysRemaining > 0).length;
+            
+            document.getElementById('statTotal').textContent = allLicenses.length;
+            document.getElementById('statActive').textContent = active;
+            document.getElementById('statExpired').textContent = expired;
+            document.getElementById('statExpiring').textContent = expiring;
+            
+            if (expiring > 0) {
+                document.getElementById('expiringAlert').style.display = 'block';
+                document.getElementById('expiringCount').textContent = expiring;
+            }
+            
+            renderLicenses(allLicenses);
+        } catch (error) {
+            console.error('Error loading licenses:', error);
+        }
+    }
+    
+    function renderLicenses(licenses) {
+        const tbody = document.getElementById('licensesTable');
+        
+        if (licenses.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        <i class="bi bi-key fs-1 d-block mb-2"></i>
+                        Lisans bulunamadı
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+        
+        tbody.innerHTML = licenses.map(l => {
+            let statusClass = l.status === 'Active' ? 'bg-success' : 
+                             l.status === 'Expired' ? 'bg-danger' : 
+                             l.status === 'Pending' ? 'bg-warning' : 'bg-secondary';
+            let daysClass = l.daysRemaining < 0 ? 'text-danger' : 
+                           l.daysRemaining <= 7 ? 'text-warning' : 'text-success';
+            
+            return `
+                <tr>
+                    <td><code>${l.licenseKey}</code></td>
+                    <td><span class="company-badge">${l.companyName || '-'}</span></td>
+                    <td><span class="badge bg-primary">${l.type}</span></td>
+                    <td><span class="badge ${statusClass}">${l.status}</span></td>
+                    <td class="timestamp">${new Date(l.expiryDate).toLocaleDateString('tr-TR')}</td>
+                    <td class="${daysClass} fw-bold">${l.daysRemaining} gün</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            ${l.status === 'Pending' ? `
+                                <button class="btn btn-success" onclick="activateLicense(${l.id})" title="Aktive Et">
+                                    <i class="bi bi-play"></i>
+                                </button>
+                            ` : ''}
+                            ${l.status !== 'Revoked' ? `
+                                <button class="btn btn-danger" onclick="revokeLicense(${l.id})" title="İptal Et">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+    
+    async function activateLicense(id) {
+        const fingerprint = prompt('Makine parmak izini girin:');
+        if (!fingerprint) return;
+        
+        await fetch(`/Licenses/${id}/activate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ machineFingerprint: fingerprint })
+        });
+        loadLicenses();
+    }
+    
+    async function revokeLicense(id) {
+        if (!confirm('Bu lisansı iptal etmek istediğinize emin misiniz?')) return;
+        
+        await fetch(`/Licenses/${id}/revoke`, { method: 'POST' });
+        loadLicenses();
+    }
+    
+    // Load companies for select
+    async function loadCompanies() {
+        try {
+            const response = await fetch('/api/Companies');
+            const companies = await response.json();
+            const select = document.getElementById('companySelect');
+            select.innerHTML = '<option value="">Firma seçin...</option>' + 
+                companies.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        } catch (error) {
+            console.error('Error loading companies:', error);
+        }
+    }
+    
+    // New license form
+    document.getElementById('newLicenseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+        const data = {
+            companyId: parseInt(formData.get('CompanyId')),
+            type: parseInt(formData.get('Type')),
+            expiryDate: formData.get('ExpiryDate') || null
+        };
+        
+        try {
+            const response = await fetch('/api/Licenses', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (response.ok) {
+                alert('Lisans başarıyla oluşturuldu!\n\nLisans Anahtarı: ' + result.licenseKey + '\n\nBu anahtarı güvenli bir yerde saklayın!');
+                bootstrap.Modal.getInstance(document.getElementById('newLicenseModal')).hide();
+                form.reset();
+                loadLicenses();
+            } else {
+                alert('Hata: ' + result.message);
+            }
+        } catch (error) {
+            alert('Bir hata oluştu: ' + error);
+        }
+    });
+    
+    loadLicenses();
+    loadCompanies();
+</script>
+}

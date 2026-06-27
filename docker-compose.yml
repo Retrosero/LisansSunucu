@@ -1,0 +1,21 @@
+version: '3.8'
+
+services:
+  lisans-sunucu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lisans-sunucu
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:5000
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

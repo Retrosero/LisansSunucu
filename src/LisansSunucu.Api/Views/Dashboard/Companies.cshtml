@@ -1,0 +1,192 @@
+@{
+    ViewData["Title"] = "Firmalar";
+    Layout = "_Layout";
+}
+
+<div class="page-header d-flex justify-content-between align-items-start">
+    <div>
+        <h1>Firmalar</h1>
+        <p class="text-muted mb-0">Kayıtlı tüm firmaları yönetin</p>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newCompanyModal">
+        <i class="bi bi-plus-lg me-1"></i> Yeni Firma
+    </button>
+</div>
+
+<div class="card-modern">
+    <div class="table-responsive">
+        <table class="table table-modern">
+            <thead>
+                <tr>
+                    <th>Firma</th>
+                    <th>Kod</th>
+                    <th>İletişim</th>
+                    <th>Lisans</th>
+                    <th>API</th>
+                    <th>Hatalar</th>
+                    <th>Son Senkron</th>
+                    <th>Durum</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="companiesTable">
+                <tr>
+                    <td colspan="9" class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <span class="ms-2">Yükleniyor...</span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- New Company Modal -->
+<div class="modal fade" id="newCompanyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-building me-2"></i>Yeni Firma Ekle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="newCompanyForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Firma Adı *</label>
+                        <input type="text" name="Name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Firma Kodu *</label>
+                        <input type="text" name="Code" class="form-control" required 
+                               placeholder="BENZERSIZ-0001">
+                        <small class="text-muted">Benzersiz bir kod girin</small>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">E-posta</label>
+                                <input type="email" name="Email" class="form-control">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Telefon</label>
+                                <input type="text" name="Phone" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Yetkili Kişi</label>
+                        <input type="text" name="ContactPerson" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Adres</label>
+                        <textarea name="Address" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i> Oluştur
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Load companies
+    async function loadCompanies() {
+        try {
+            const response = await fetch('/api/Companies');
+            const companies = await response.json();
+            
+            const tbody = document.getElementById('companiesTable');
+            
+            if (companies.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-4">
+                            <i class="bi bi-building fs-1 d-block mb-2"></i>
+                            Henüz firma eklenmemiş
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = companies.map(c => `
+                <tr>
+                    <td>
+                        <strong>${c.name}</strong>
+                    </td>
+                    <td><code>${c.code}</code></td>
+                    <td>
+                        ${c.email ? `<div><i class="bi bi-envelope me-1"></i>${c.email}</div>` : ''}
+                        ${c.phone ? `<div><i class="bi bi-telephone me-1"></i>${c.phone}</div>` : ''}
+                    </td>
+                    <td><span class="badge bg-primary">${c.licenseCount || 0}</span></td>
+                    <td><span class="badge bg-info">${c.apiKeyCount || 0}</span></td>
+                    <td>
+                        ${c.unresolvedErrorCount > 0 
+                            ? `<span class="badge bg-danger">${c.unresolvedErrorCount}</span>` 
+                            : '<span class="badge bg-success">0</span>'}
+                    </td>
+                    <td class="timestamp">
+                        ${c.lastSyncAt 
+                            ? new Date(c.lastSyncAt).toLocaleDateString('tr-TR')
+                            : '<span class="text-muted">Henüz yok</span>'}
+                    </td>
+                    <td>
+                        ${c.isActive 
+                            ? '<span class="badge bg-success">Aktif</span>' 
+                            : '<span class="badge bg-secondary">Pasif</span>'}
+                    </td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <a href="/api/Companies/${c.id}" class="btn btn-outline-secondary" title="Detay">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (error) {
+            console.error('Error loading companies:', error);
+        }
+    }
+    
+    // New company form
+    document.getElementById('newCompanyForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData);
+        
+        try {
+            const response = await fetch('/api/Companies', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (response.ok) {
+                alert('Firma başarıyla oluşturuldu!\n\nAPI Anahtarı: ' + result.apiKey + '\n\nBu anahtarı güvenli bir yerde saklayın!');
+                bootstrap.Modal.getInstance(document.getElementById('newCompanyModal')).hide();
+                form.reset();
+                loadCompanies();
+            } else {
+                alert('Hata: ' + result.message);
+            }
+        } catch (error) {
+            alert('Bir hata oluştu: ' + error);
+        }
+    });
+    
+    loadCompanies();
+</script>
+}

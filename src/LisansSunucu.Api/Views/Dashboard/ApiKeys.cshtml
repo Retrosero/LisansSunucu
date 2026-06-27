@@ -1,0 +1,282 @@
+@{
+    ViewData["Title"] = "API Anahtarları";
+    Layout = "_Layout";
+}
+
+<div class="page-header d-flex justify-content-between align-items-start">
+    <div>
+        <h1>API Anahtarları</h1>
+        <p class="text-muted mb-0">Sync adapter'lar için API anahtarlarını yönetin</p>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newApiKeyModal">
+        <i class="bi bi-plus-lg me-1"></i> Yeni API Anahtarı
+    </button>
+</div>
+
+<!-- Expiring Alert -->
+<div class="alert alert-info mb-4" id="expiringAlert" style="display: none;">
+    <i class="bi bi-clock me-2"></i>
+    <strong id="expiringCount">0</strong> API anahtarı önümüzdeki 7 gün içinde süresi dolacak!
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">Toplam API Anahtarı</div>
+            <div class="stat-value" id="statTotal">-</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">Aktif</div>
+            <div class="stat-value text-success" id="statActive">-</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">Süresi Dolmuş</div>
+            <div class="stat-value text-danger" id="statExpired">-</div>
+        </div>
+    </div>
+</div>
+
+<div class="card-modern">
+    <div class="table-responsive">
+        <table class="table table-modern">
+            <thead>
+                <tr>
+                    <th>İsim</th>
+                    <th>Firma</th>
+                    <th>Durum</th>
+                    <th>Bitiş</th>
+                    <th>Kalan</th>
+                    <th>Kullanım</th>
+                    <th>Son Kullanım</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="apiKeysTable">
+                <tr>
+                    <td colspan="8" class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <span class="ms-2">Yükleniyor...</span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- New API Key Modal -->
+<div class="modal fade" id="newApiKeyModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-braces me-2"></i>Yeni API Anahtarı</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="newApiKeyForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Firma *</label>
+                        <select name="CompanyId" class="form-select" required id="companySelect">
+                            <option value="">Firma seçin...</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">İsim *</label>
+                        <input type="text" name="Name" class="form-control" required
+                               placeholder="örn: Üretim Sunucusu, Test">
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Süre</label>
+                                <select name="DurationDays" class="form-select">
+                                    <option value="">Süresiz</option>
+                                    <option value="30">30 gün</option>
+                                    <option value="90">90 gün</option>
+                                    <option value="180">6 ay</option>
+                                    <option value="365">1 yıl</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Özel Bitiş</label>
+                                <input type="date" name="ExpiryDate" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">İzinler</label>
+                        <select name="Permissions" class="form-select">
+                            <option value="sync:write,sync:read,logs:write">Tam Erişim (sync + logs)</option>
+                            <option value="sync:write,sync:read">Senkronizasyon (sadece)</option>
+                            <option value="logs:write">Logs (sadece)</option>
+                            <option value="sync:read">Okuma (sadece)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg me-1"></i> Oluştur
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let allApiKeys = [];
+    
+    async function loadApiKeys() {
+        try {
+            const response = await fetch('/api/ApiKeys');
+            allApiKeys = await response.json();
+            
+            // Stats
+            const active = allApiKeys.filter(k => k.status === 'Active').length;
+            const expired = allApiKeys.filter(k => k.status === 'Expired').length;
+            const expiring = allApiKeys.filter(k => k.status === 'Active' && k.daysRemaining <= 7 && k.daysRemaining >= 0).length;
+            
+            document.getElementById('statTotal').textContent = allApiKeys.length;
+            document.getElementById('statActive').textContent = active;
+            document.getElementById('statExpired').textContent = expired;
+            
+            if (expiring > 0) {
+                document.getElementById('expiringAlert').style.display = 'block';
+                document.getElementById('expiringCount').textContent = expiring;
+            }
+            
+            renderApiKeys(allApiKeys);
+        } catch (error) {
+            console.error('Error loading API keys:', error);
+        }
+    }
+    
+    function renderApiKeys(keys) {
+        const tbody = document.getElementById('apiKeysTable');
+        
+        if (keys.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">
+                        <i class="bi bi-key fs-1 d-block mb-2"></i>
+                        API anahtarı bulunamadı
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+        
+        tbody.innerHTML = keys.map(k => {
+            let statusClass = k.status === 'Active' ? 'bg-success' : 
+                             k.status === 'Expired' ? 'bg-danger' : 'bg-secondary';
+            let daysClass = k.daysRemaining < 0 ? 'text-danger' : 
+                           k.daysRemaining <= 7 ? 'text-warning' : 'text-success';
+            
+            return `
+                <tr>
+                    <td><strong>${k.name}</strong></td>
+                    <td><span class="company-badge">${k.companyName || '-'}</span></td>
+                    <td><span class="badge ${statusClass}">${k.status}</span></td>
+                    <td class="timestamp">
+                        ${k.expiryDate ? new Date(k.expiryDate).toLocaleDateString('tr-TR') : 'Süresiz'}
+                    </td>
+                    <td class="${k.expiryDate ? daysClass : 'text-muted'} fw-bold">
+                        ${k.expiryDate ? k.daysRemaining + ' gün' : '-'}
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark">${k.requestCount?.toLocaleString() || 0} istek</span>
+                    </td>
+                    <td class="timestamp">
+                        ${k.lastUsedAt ? new Date(k.lastUsedAt).toLocaleString('tr-TR') : '<span class="text-muted">Hiç</span>'}
+                    </td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            ${k.lastUsedIp ? `
+                                <span class="btn btn-outline-secondary" title="Son IP: ${k.lastUsedIp}">
+                                    <i class="bi bi-pc"></i>
+                                </span>
+                            ` : ''}
+                            ${k.status !== 'Revoked' ? `
+                                <button class="btn btn-outline-danger" onclick="revokeApiKey(${k.id})" title="İptal">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+    
+    async function revokeApiKey(id) {
+        if (!confirm('Bu API anahtarını iptal etmek istediğinize emin misiniz?')) return;
+        
+        await fetch(`/ApiKeys/${id}/revoke`, { method: 'POST' });
+        loadApiKeys();
+    }
+    
+    // Load companies for select
+    async function loadCompanies() {
+        try {
+            const response = await fetch('/api/Companies');
+            const companies = await response.json();
+            const select = document.getElementById('companySelect');
+            select.innerHTML = '<option value="">Firma seçin...</option>' + 
+                companies.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        } catch (error) {
+            console.error('Error loading companies:', error);
+        }
+    }
+    
+    // New API key form
+    document.getElementById('newApiKeyForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const formData = new FormData(form);
+        
+        let expiryDate = formData.get('ExpiryDate') || null;
+        let durationDays = formData.get('DurationDays') ? parseInt(formData.get('DurationDays')) : null;
+        
+        const data = {
+            companyId: parseInt(formData.get('CompanyId')),
+            name: formData.get('Name'),
+            expiryDate: expiryDate,
+            durationDays: durationDays,
+            permissions: formData.get('Permissions')
+        };
+        
+        try {
+            const response = await fetch('/api/ApiKeys', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (response.ok) {
+                alert('API Anahtarı başarıyla oluşturuldu!\n\n' +
+                      'Anahtar: ' + result.rawKey + '\n\n' +
+                      'Bu anahtarı güvenli bir yerde saklayın! Sadece şimdi gösterilecek!');
+                bootstrap.Modal.getInstance(document.getElementById('newApiKeyModal')).hide();
+                form.reset();
+                loadApiKeys();
+            } else {
+                alert('Hata: ' + result.message);
+            }
+        } catch (error) {
+            alert('Bir hata oluştu: ' + error);
+        }
+    });
+    
+    loadApiKeys();
+    loadCompanies();
+</script>
+}

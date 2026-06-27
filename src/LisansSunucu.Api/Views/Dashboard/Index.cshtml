@@ -1,0 +1,253 @@
+@model DashboardStats
+@{
+    ViewData["Title"] = "Dashboard";
+    Layout = "_Layout";
+}
+
+<div class="page-header">
+    <h1>Dashboard</h1>
+    <p class="text-muted mb-0">Lisans sunucusu durumu ve özet bilgiler</p>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Toplam Firma</div>
+                    <div class="stat-value">@Model.TotalCompanies</div>
+                </div>
+                <div class="stat-icon bg-primary bg-opacity-10 text-primary">
+                    <i class="bi bi-building"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Aktif Lisans</div>
+                    <div class="stat-value">@Model.TotalLicenses</div>
+                </div>
+                <div class="stat-icon bg-success bg-opacity-10 text-success">
+                    <i class="bi bi-shield-check"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Aktif API Anahtarı</div>
+                    <div class="stat-value">@Model.TotalApiKeys</div>
+                </div>
+                <div class="stat-icon bg-info bg-opacity-10 text-info">
+                    <i class="bi bi-key"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="stat-label">Çözülmemiş Hata</div>
+                    <div class="stat-value @(Model.UnresolvedErrors > 0 ? "text-danger" : "")">@Model.UnresolvedErrors</div>
+                </div>
+                <div class="stat-icon @(Model.UnresolvedCritical > 0 ? "bg-danger" : "bg-warning") bg-opacity-10 @(Model.UnresolvedCritical > 0 ? "text-danger" : "text-warning")">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alerts -->
+@if (Model.UnresolvedCritical > 0)
+{
+    <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-exclamation-octagon me-2"></i>
+        <strong>@Model.UnresolvedCritical kritik hata</strong> çözülmeyi bekliyor!
+        <a asp-controller="Dashboard" asp-action="Logs" asp-route-level="Critical" class="alert-link">Hemen incele</a>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+@if (Model.ExpiringLicenses > 0)
+{
+    <div class="alert alert-warning alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-clock me-2"></i>
+        <strong>@Model.ExpiringLicenses lisans</strong> önümüzdeki 7 gün içinde süresi dolacak!
+        <a asp-controller="Dashboard" asp-action="Licenses" class="alert-link">İncele</a>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+@if (Model.ExpiringApiKeys > 0)
+{
+    <div class="alert alert-info alert-dismissible fade show mb-4" role="alert">
+        <i class="bi bi-clock me-2"></i>
+        <strong>@Model.ExpiringApiKeys API anahtarı</strong> süresi dolmak üzere!
+        <a asp-controller="Dashboard" asp-action="ApiKeys" class="alert-link">İncele</a>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+    <div class="col-md-6">
+        <div class="card-modern">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Hata İstatistikleri</span>
+            </div>
+            <div class="card-body">
+                <canvas id="errorChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card-modern">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Sistem Durumu</span>
+            </div>
+            <div class="card-body">
+                <div class="d-flex flex-column gap-3">
+                    <div class="d-flex justify-content-between align-items-center p-3 bg-light rounded">
+                        <span><i class="bi bi-database me-2"></i>Veritabanı</span>
+                        <span class="badge bg-success">Bağlı</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center p-3 bg-light rounded">
+                        <span><i class="bi bi-arrow-repeat me-2"></i>Son Senkronizasyon</span>
+                        <span class="text-muted">@(Model.TotalApiKeys > 0 ? "Bugün" : "Henüz yok")</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center p-3 bg-light rounded">
+                        <span><i class="bi bi-calendar-check me-2"></i>Bugünkü Hatalar</span>
+                        <span class="badge @(Model.TodayErrors > 0 ? "bg-danger" : "bg-success")">@Model.TodayErrors</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center p-3 bg-light rounded">
+                        <span><i class="bi bi-calendar-week me-2"></i>Haftalık Hatalar</span>
+                        <span class="badge @(Model.WeekErrors > 0 ? "bg-warning text-dark" : "bg-success")">@Model.WeekErrors</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Errors -->
+<div class="card-modern">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-exclamation-circle me-2"></i>Son Hatalar</span>
+        <a asp-controller="Dashboard" asp-action="Logs" class="btn btn-sm btn-outline-primary">
+            Tümünü Gör <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-modern">
+            <thead>
+                <tr>
+                    <th>Seviye</th>
+                    <th>Mesaj</th>
+                    <th>Firma</th>
+                    <th>Kaynak</th>
+                    <th>Zaman</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.RecentErrors.Any())
+                {
+                    foreach (var log in Model.RecentErrors)
+                    {
+                        <tr class="log-row @log.Level.ToString().ToLower() @(log.Level == AppLogLevel.Critical ? "critical" : log.Level == AppLogLevel.Error ? "error" : log.Level == AppLogLevel.Warning ? "warning" : "")">
+                            <td>
+                                <span class="badge badge-level badge-@log.Level.ToString().ToLower()">
+                                    @log.Level.ToString()
+                                </span>
+                            </td>
+                            <td>
+                                <div class="text-truncate" style="max-width: 400px;">@log.Message</div>
+                                @if (!string.IsNullOrEmpty(log.EventType))
+                                {
+                                    <small class="text-muted">@log.EventType</small>
+                                }
+                            </td>
+                            <td>
+                                @if (log.Company != null)
+                                {
+                                    <span class="company-badge">@log.Company.Name</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                            <td><small>@log.Source</small></td>
+                            <td class="timestamp">@log.Timestamp.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                <a asp-controller="Dashboard" asp-action="LogDetail" asp-route-id="@log.Id" 
+                                   class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            <i class="bi bi-check-circle fs-1 d-block mb-2"></i>
+                            Henüz hata kaydı yok
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const ctx = document.getElementById('errorChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Bugün', 'Dün', '2 Gün Önce', '3 Gün Önce', '4 Gün Önce', '5 Gün Önce', '6 Gün Önce'],
+            datasets: [{
+                label: 'Hata Sayısı',
+                data: [
+                    @Model.TodayErrors,
+                    @(Model.WeekErrors / 7),
+                    @(Model.WeekErrors / 7),
+                    @(Model.WeekErrors / 7),
+                    @(Model.WeekErrors / 7),
+                    @(Model.WeekErrors / 7),
+                    @(Model.WeekErrors / 7)
+                ],
+                backgroundColor: 'rgba(99, 102, 241, 0.8)',
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1
+                    }
+                }
+            }
+        }
+    });
+</script>
+}

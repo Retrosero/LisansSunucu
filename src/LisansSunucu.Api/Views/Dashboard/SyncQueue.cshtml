@@ -1,0 +1,390 @@
+@{
+    ViewData["Title"] = "Senkronizasyon Kuyruğu";
+    Layout = "_Layout";
+}
+
+<div class="page-header d-flex justify-content-between align-items-start">
+    <div>
+        <h1>Senkronizasyon Kuyruğu</h1>
+        <p class="text-muted mb-0">Android uygulamadan gelen evraklar</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-primary" onclick="refreshStatus()">
+            <i class="bi bi-arrow-clockwise me-1"></i> Yenile
+        </button>
+    </div>
+</div>
+
+<!-- Queue Status Cards -->
+<div class="row g-4 mb-4" id="statusCards">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-label">Bekleyen</div>
+            <div class="stat-value text-warning" id="statPending">-</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-label">İşleniyor</div>
+            <div class="stat-value text-info" id="statProcessing">-</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-label">Başarısız</div>
+            <div class="stat-value text-danger" id="statFailed">-</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="stat-label">Bugün İşlenen</div>
+            <div class="stat-value text-success" id="statCompleted">-</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card-modern mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-2">
+                <label class="form-label">Firma</label>
+                <select id="companySelect" class="form-select" onchange="loadQueueItems()">
+                    <option value="">Tümü</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Durum</label>
+                <select id="statusSelect" class="form-select" onchange="loadQueueItems()">
+                    <option value="">Tümü</option>
+                    <option value="0">Bekliyor</option>
+                    <option value="1">İşleniyor</option>
+                    <option value="2">Tamamlandı</option>
+                    <option value="3">Başarısız</option>
+                    <option value="4">Dead Letter</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Evrak Tipi</label>
+                <select id="typeSelect" class="form-select" onchange="loadQueueItems()">
+                    <option value="">Tümü</option>
+                    <option value="sales_invoice">Satış Faturası</option>
+                    <option value="purchase_invoice">Alış Faturası</option>
+                    <option value="sales_return">Satış İadesi</option>
+                    <option value="purchase_return">Alış İadesi</option>
+                    <option value="collection">Tahsilat</option>
+                    <option value="payment">Tediye</option>
+                    <option value="sales_order">Satış Siparişi</option>
+                    <option value="purchase_order">Alış Siparişi</option>
+                    <option value="sales_dispatch">Satış İrsaliyesi</option>
+                    <option value="purchase_dispatch">Alış İrsaliyesi</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Arama</label>
+                <input type="text" id="searchInput" class="form-control" placeholder="External ID veya Evrak No ara..." onkeyup="loadQueueItems()">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button class="btn btn-primary w-100" onclick="loadQueueItems()">
+                    <i class="bi bi-search me-1"></i> Ara
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Queue Items Table -->
+<div class="card-modern">
+    <div class="table-responsive">
+        <table class="table table-modern">
+            <thead>
+                <tr>
+                    <th style="width: 50px;">#</th>
+                    <th>External ID</th>
+                    <th>Evrak Tipi</th>
+                    <th>Evrak No</th>
+                    <th>Tarih</th>
+                    <th>Durum</th>
+                    <th>Cihaz</th>
+                    <th>Bekleme</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="queueTable">
+                <tr>
+                    <td colspan="9" class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status"></div>
+                        <span class="ms-2">Yükleniyor...</span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Pagination -->
+    <div class="card-footer d-flex justify-content-between align-items-center">
+        <span class="text-muted" id="paginationInfo">Sayfa 1</span>
+        <nav>
+            <ul class="pagination pagination-sm mb-0" id="pagination">
+            </ul>
+        </nav>
+    </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Evrak Detayı</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-sm">
+                            <tr><td class="text-muted">Queue ID</td><td id="detailId">-</td></tr>
+                            <tr><td class="text-muted">External ID</td><td id="detailExternalId">-</td></tr>
+                            <tr><td class="text-muted">Evrak Tipi</td><td id="detailType">-</td></tr>
+                            <tr><td class="text-muted">Evrak No</td><td id="detailNumber">-</td></tr>
+                            <tr><td class="text-muted">Tarih</td><td id="detailDate">-</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-sm">
+                            <tr><td class="text-muted">Durum</td><td id="detailStatus">-</td></tr>
+                            <tr><td class="text-muted">Deneme</td><td id="detailRetry">-</td></tr>
+                            <tr><td class="text-muted">Cihaz</td><td id="detailDevice">-</td></tr>
+                            <tr><td class="text-muted">Kuyruğa Giriş</td><td id="detailQueuedAt">-</td></tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <label class="form-label text-muted">Payload</label>
+                    <pre class="bg-dark text-light p-3 rounded overflow-auto" style="max-height: 300px;" id="detailPayload"></pre>
+                </div>
+                <div class="mt-3" id="errorSection" style="display: none;">
+                    <label class="form-label text-danger">Son Hata</label>
+                    <pre class="bg-danger text-white p-3 rounded overflow-auto" style="max-height: 100px;" id="detailError"></pre>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Kapat</button>
+                <button type="button" class="btn btn-warning" id="retryBtn" onclick="retryItem()">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Yeniden Dene
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let currentPage = 1;
+    let currentItemId = null;
+    let companies = [];
+
+    async function loadCompanies() {
+        try {
+            const response = await fetch('/api/Companies');
+            companies = await response.json();
+            const select = document.getElementById('companySelect');
+            select.innerHTML = '<option value="">Tümü</option>' + 
+                companies.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        } catch (error) {
+            console.error('Error loading companies:', error);
+        }
+    }
+
+    async function loadStatus() {
+        try {
+            const response = await fetch('/api/Queue/status');
+            const statuses = await response.json();
+            
+            // Toplamları hesapla
+            let totalPending = 0, totalProcessing = 0, totalFailed = 0, totalCompleted = 0;
+            statuses.forEach(s => {
+                totalPending += s.pendingCount;
+                totalProcessing += s.processingCount;
+                totalFailed += s.failedCount + s.deadLetterCount;
+                totalCompleted += s.completedTodayCount;
+            });
+            
+            document.getElementById('statPending').textContent = totalPending;
+            document.getElementById('statProcessing').textContent = totalProcessing;
+            document.getElementById('statFailed').textContent = totalFailed;
+            document.getElementById('statCompleted').textContent = totalCompleted;
+        } catch (error) {
+            console.error('Error loading status:', error);
+        }
+    }
+
+    async function loadQueueItems(page = 1) {
+        const companyId = document.getElementById('companySelect').value;
+        const status = document.getElementById('statusSelect').value;
+        const type = document.getElementById('typeSelect').value;
+        const search = document.getElementById('searchInput').value;
+
+        let url = `/api/Queue/items?page=${page}&pageSize=20`;
+        if (companyId) url += `&companyId=${companyId}`;
+        if (status) url += `&status=${status}`;
+        if (type) url += `&documentType=${type}`;
+
+        try {
+            const response = await fetch(url);
+            const items = await response.json();
+            
+            const tbody = document.getElementById('queueTable');
+            
+            if (items.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-4">
+                            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                            Kuyruk boş
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = items.map(item => {
+                const statusClass = getStatusClass(item.status);
+                const statusText = getStatusText(item.status);
+                const timeAgo = getTimeAgo(item.queuedAt);
+                const typeText = getTypeText(item.documentType);
+                
+                return `
+                    <tr class="${item.status === 4 ? 'table-danger' : ''}">
+                        <td><small>${item.id}</small></td>
+                        <td><code>${item.externalId.substring(0, 8)}...</code></td>
+                        <td><span class="badge bg-secondary">${typeText}</span></td>
+                        <td>${item.documentNumber || '-'}</td>
+                        <td class="timestamp">${new Date(item.documentDate).toLocaleDateString('tr-TR')}</td>
+                        <td><span class="badge ${statusClass}">${statusText}</span></td>
+                        <td><small>${item.deviceId || '-'}</small></td>
+                        <td><small class="text-muted">${timeAgo}</small></td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="showDetail(${item.id})">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Pagination
+            currentPage = page;
+            document.getElementById('paginationInfo').textContent = `Sayfa ${page}`;
+        } catch (error) {
+            console.error('Error loading queue items:', error);
+        }
+    }
+
+    async function showDetail(id) {
+        currentItemId = id;
+        try {
+            const response = await fetch(`/api/Queue/items/${id}`);
+            const item = await response.json();
+            
+            document.getElementById('detailId').textContent = item.id;
+            document.getElementById('detailExternalId').textContent = item.externalId;
+            document.getElementById('detailType').textContent = getTypeText(item.documentType);
+            document.getElementById('detailNumber').textContent = item.documentNumber || '-';
+            document.getElementById('detailDate').textContent = new Date(item.documentDate).toLocaleString('tr-TR');
+            document.getElementById('detailStatus').innerHTML = `<span class="badge ${getStatusClass(item.status)}">${getStatusText(item.status)}</span>`;
+            document.getElementById('detailRetry').textContent = `${item.retryCount}/${item.maxRetries}`;
+            document.getElementById('detailDevice').textContent = item.deviceId || '-';
+            document.getElementById('detailQueuedAt').textContent = new Date(item.queuedAt).toLocaleString('tr-TR');
+            document.getElementById('detailPayload').textContent = JSON.stringify(JSON.parse(item.payload), null, 2);
+            
+            if (item.lastError) {
+                document.getElementById('errorSection').style.display = 'block';
+                document.getElementById('detailError').textContent = item.lastError;
+            } else {
+                document.getElementById('errorSection').style.display = 'none';
+            }
+
+            // Retry button visibility
+            document.getElementById('retryBtn').style.display = 
+                (item.status === 3 || item.status === 4) ? 'block' : 'none';
+
+            new bootstrap.Modal(document.getElementById('detailModal')).show();
+        } catch (error) {
+            console.error('Error loading detail:', error);
+        }
+    }
+
+    async function retryItem() {
+        if (!currentItemId) return;
+        
+        try {
+            await fetch(`/api/Queue/items/${currentItemId}/retry`, { method: 'POST' });
+            bootstrap.Modal.getInstance(document.getElementById('detailModal')).hide();
+            loadQueueItems(currentPage);
+            loadStatus();
+        } catch (error) {
+            alert('Hata: ' + error);
+        }
+    }
+
+    function refreshStatus() {
+        loadStatus();
+        loadQueueItems();
+    }
+
+    function getStatusClass(status) {
+        switch (status) {
+            case 0: return 'bg-warning text-dark';
+            case 1: return 'bg-info';
+            case 2: return 'bg-success';
+            case 3: return 'bg-danger';
+            case 4: return 'bg-dark';
+            default: return 'bg-secondary';
+        }
+    }
+
+    function getStatusText(status) {
+        switch (status) {
+            case 0: return 'Bekliyor';
+            case 1: return 'İşleniyor';
+            case 2: return 'Tamamlandı';
+            case 3: return 'Başarısız';
+            case 4: return 'Dead Letter';
+            default: return 'Bilinmeyen';
+        }
+    }
+
+    function getTypeText(type) {
+        const types = {
+            'sales_invoice': 'Satış Fatura',
+            'purchase_invoice': 'Alış Fatura',
+            'sales_return': 'Satış İadesi',
+            'purchase_return': 'Alış İadesi',
+            'collection': 'Tahsilat',
+            'payment': 'Tediye',
+            'sales_order': 'Satış Sipariş',
+            'purchase_order': 'Alış Sipariş',
+            'sales_dispatch': 'Satış İrsaliye',
+            'purchase_dispatch': 'Alış İrsaliye'
+        };
+        return types[type] || type;
+    }
+
+    function getTimeAgo(dateStr) {
+        const date = new Date(dateStr);
+        const now = new Date();
+        const diff = Math.floor((now - date) / 1000 / 60);
+        
+        if (diff < 1) return 'Az önce';
+        if (diff < 60) return `${diff} dk`;
+        if (diff < 1440) return `${Math.floor(diff / 60)} saat`;
+        return `${Math.floor(diff / 1440)} gün`;
+    }
+
+    // Initial load
+    loadCompanies();
+    loadStatus();
+    loadQueueItems();
+</script>
+}

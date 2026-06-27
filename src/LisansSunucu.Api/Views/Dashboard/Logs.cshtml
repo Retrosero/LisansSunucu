@@ -1,0 +1,204 @@
+@model IEnumerable<ErrorLog>
+@{
+    ViewData["Title"] = "Hata Logları";
+    Layout = "_Layout";
+}
+
+<div class="page-header d-flex justify-content-between align-items-start">
+    <div>
+        <h1>Hata Logları</h1>
+        <p class="text-muted mb-0">Tüm firmaların hata kayıtlarını görüntüleyin</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary" onclick="exportLogs()">
+            <i class="bi bi-download me-1"></i> Dışa Aktar
+        </button>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card-modern mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Seviye</label>
+                <select name="level" class="form-select filter-btn">
+                    <option value="">Tümü</option>
+                    <option value="Critical" selected="@(ViewBag.Level == "Critical")">Critical</option>
+                    <option value="Error" selected="@(ViewBag.Level == "Error")">Error</option>
+                    <option value="Warning" selected="@(ViewBag.Level == "Warning")">Warning</option>
+                    <option value="Info" selected="@(ViewBag.Level == "Info")">Info</option>
+                    <option value="Debug" selected="@(ViewBag.Level == "Debug")">Debug</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Durum</label>
+                <select name="unresolved" class="form-select filter-btn">
+                    <option value="">Tümü</option>
+                    <option value="true" selected="@(ViewBag.Unresolved == true)">Çözülmemiş</option>
+                    <option value="false" selected="@(ViewBag.Unresolved == false)">Çözülmüş</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Arama</label>
+                <div class="search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="text" name="search" class="form-control" 
+                           placeholder="Mesaj, detay veya olay tipi ara..." value="@ViewBag.Search">
+                </div>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-filter me-1"></i> Filtrele
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Logs Table -->
+<div class="card-modern">
+    <div class="table-responsive">
+        <table class="table table-modern">
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Seviye</th>
+                    <th>Mesaj</th>
+                    <th style="width: 150px;">Firma</th>
+                    <th style="width: 150px;">Kaynak</th>
+                    <th style="width: 100px;">Tip</th>
+                    <th style="width: 150px;">Zaman</th>
+                    <th style="width: 120px;">Durum</th>
+                    <th style="width: 80px;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Any())
+                {
+                    foreach (var log in Model)
+                    {
+                        <tr class="log-row @log.Level.ToString().ToLower() @(log.IsResolved ? "opacity-50" : "")">
+                            <td>
+                                <span class="badge badge-level badge-@log.Level.ToString().ToLower()">
+                                    @log.Level.ToString()
+                                </span>
+                            </td>
+                            <td>
+                                <div class="text-truncate" style="max-width: 500px;">@log.Message</div>
+                                @if (!string.IsNullOrEmpty(log.MachineName))
+                                {
+                                    <small class="text-muted">
+                                        <i class="bi bi-pc me-1"></i>@log.MachineName
+                                    </small>
+                                }
+                            </td>
+                            <td>
+                                @if (log.Company != null)
+                                {
+                                    <span class="company-badge">@log.Company.Name</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">-</span>
+                                }
+                            </td>
+                            <td><small>@log.Source</small></td>
+                            <td>
+                                @if (!string.IsNullOrEmpty(log.EventType))
+                                {
+                                    <code class="small">@log.EventType</code>
+                                }
+                            </td>
+                            <td class="timestamp">
+                                <div>@log.Timestamp.ToString("dd.MM.yyyy")</div>
+                                <div>@log.Timestamp.ToString("HH:mm:ss")</div>
+                            </td>
+                            <td>
+                                @if (log.IsResolved)
+                                {
+                                    <span class="badge bg-success">
+                                        <i class="bi bi-check-circle me-1"></i>Çözüldü
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Bekliyor</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a asp-controller="Dashboard" asp-action="LogDetail" asp-route-id="@log.Id" 
+                                       class="btn btn-outline-secondary" title="Detay">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    @if (!log.IsResolved)
+                                    {
+                                        <button class="btn btn-outline-success" onclick="resolveLog(@log.Id)" title="Çöz">
+                                            <i class="bi bi-check"></i>
+                                        </button>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-5">
+                            <i class="bi bi-inbox fs-1 d-block mb-3"></i>
+                            <strong>Kayıt bulunamadı</strong>
+                            <p class="mb-0">Filtreleri değiştirmeyi deneyin</p>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Pagination -->
+    @if (ViewBag.TotalPages > 1)
+    {
+        <div class="card-footer d-flex justify-content-between align-items-center">
+            <span class="text-muted">Sayfa @ViewBag.CurrentPage</span>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    @for (int i = 1; i <= Math.Min((int)ViewBag.TotalPages, 10); i++)
+                    {
+                        <li class="page-item @(i == ViewBag.CurrentPage ? "active" : "")">
+                            <a class="page-link" href="?page=@i&level=@ViewBag.Level&unresolved=@ViewBag.Unresolved&search=@ViewBag.Search">@i</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+    function resolveLog(id) {
+        if (confirm('Bu hatayı çözüldü olarak işaretlemek istediğinize emin misiniz?')) {
+            fetch(`/Logs/${id}/resolve`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-API-Key': 'admin-key' // Demo için
+                },
+                body: JSON.stringify({ resolvedBy: 'Admin' })
+            })
+            .then(response => response.json())
+            .then(data => {
+                location.reload();
+            })
+            .catch(error => {
+                alert('Bir hata oluştu: ' + error);
+            });
+        }
+    }
+
+    function exportLogs() {
+        window.location.href = '/api/logs/export?level=' + encodeURIComponent('@ViewBag.Level') + '&unresolved=@ViewBag.Unresolved';
+    }
+</script>
+}

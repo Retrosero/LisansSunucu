@@ -1,0 +1,208 @@
+@model ErrorLog
+@{
+    ViewData["Title"] = "Hata Detayı";
+    Layout = "_Layout";
+}
+
+<div class="page-header">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Dashboard" asp-action="Index">Dashboard</a></li>
+            <li class="breadcrumb-item"><a asp-controller="Dashboard" asp-action="Logs">Loglar</a></li>
+            <li class="breadcrumb-item active">Detay #@Model.Id</li>
+        </ol>
+    </nav>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-8">
+        <div class="card-modern mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-exclamation-circle me-2"></i>Hata Detayı</span>
+                <div>
+                    <span class="badge badge-level badge-@Model.Level.ToString().ToLower() me-2">
+                        @Model.Level.ToString()
+                    </span>
+                    @if (Model.IsResolved)
+                    {
+                        <span class="badge bg-success">
+                            <i class="bi bi-check-circle me-1"></i>Çözüldü
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">Bekliyor</span>
+                    }
+                </div>
+            </div>
+            <div class="card-body">
+                <h5 class="mb-3">@Model.Message</h5>
+                
+                @if (!string.IsNullOrEmpty(Model.Details))
+                {
+                    <div class="mb-4">
+                        <label class="form-label text-muted text-uppercase small fw-bold">Detaylar</label>
+                        <pre class="bg-dark text-light p-3 rounded overflow-auto" style="max-height: 300px;">@Model.Details</pre>
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(Model.CorrelationId))
+                {
+                    <div class="mb-3">
+                        <label class="form-label text-muted text-uppercase small fw-bold">Correlation ID</label>
+                        <code class="d-block">@Model.CorrelationId</code>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @if (!Model.IsResolved)
+        {
+            <div class="card-modern">
+                <div class="card-body">
+                    <button class="btn btn-success btn-lg w-100" onclick="resolveLog()">
+                        <i class="bi bi-check-circle me-2"></i>Bu Hatayı Çözüldü Olarak İşaretle
+                    </button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-success">
+                <i class="bi bi-check-circle me-2"></i>
+                <strong>@Model.ResolvedBy</strong> tarafından @Model.ResolvedAt?.ToString("dd.MM.yyyy HH:mm") tarihinde çözüldü.
+            </div>
+        }
+    </div>
+
+    <div class="col-md-4">
+        <div class="card-modern mb-4">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>Bilgiler
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-borderless mb-0">
+                    <tr>
+                        <td class="text-muted ps-4">ID</td>
+                        <td class="text-end pe-4"><strong>#@Model.Id</strong></td>
+                    </tr>
+                    <tr class="border-top">
+                        <td class="text-muted ps-4">Firma</td>
+                        <td class="text-end pe-4">
+                            @if (Model.Company != null)
+                            {
+                                <span class="company-badge">@Model.Company.Name</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
+                    </tr>
+                    <tr class="border-top">
+                        <td class="text-muted ps-4">Kaynak</td>
+                        <td class="text-end pe-4"><code>@Model.Source</code></td>
+                    </tr>
+                    <tr class="border-top">
+                        <td class="text-muted ps-4">Olay Tipi</td>
+                        <td class="text-end pe-4">
+                            @if (!string.IsNullOrEmpty(Model.EventType))
+                            {
+                                <code>@Model.EventType</code>
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
+                    </tr>
+                    <tr class="border-top">
+                        <td class="text-muted ps-4">Makine</td>
+                        <td class="text-end pe-4">
+                            @if (!string.IsNullOrEmpty(Model.MachineName))
+                            {
+                                <code>@Model.MachineName</code>
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
+                    </tr>
+                    <tr class="border-top">
+                        <td class="text-muted ps-4">Versiyon</td>
+                        <td class="text-end pe-4">
+                            @if (!string.IsNullOrEmpty(Model.AppVersion))
+                            {
+                                <code>@Model.AppVersion</code>
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="card-modern">
+            <div class="card-header">
+                <i class="bi bi-clock me-2"></i>Zaman
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-borderless mb-0">
+                    <tr>
+                        <td class="text-muted ps-4">Oluşma</td>
+                        <td class="text-end pe-4">@Model.Timestamp.ToString("dd.MM.yyyy")</td>
+                    </tr>
+                    <tr class="border-top">
+                        <td class="text-muted ps-4">Saat</td>
+                        <td class="text-end pe-4">@Model.Timestamp.ToString("HH:mm:ss")</td>
+                    </tr>
+                    <tr class="border-top">
+                        <td class="text-muted ps-4">Süre</td>
+                        <td class="text-end pe-4">@GetTimeAgo(Model.Timestamp)</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@functions {
+    string GetTimeAgo(DateTime dateTime)
+    {
+        var span = DateTime.UtcNow - dateTime;
+        if (span.TotalMinutes < 60)
+            return $"{(int)span.TotalMinutes} dakika önce";
+        if (span.TotalHours < 24)
+            return $"{(int)span.TotalHours} saat önce";
+        if (span.TotalDays < 30)
+            return $"{(int)span.TotalDays} gün önce";
+        return dateTime.ToString("dd.MM.yyyy");
+    }
+}
+
+@section Scripts {
+<script>
+    function resolveLog() {
+        if (confirm('Bu hatayı çözüldü olarak işaretlemek istediğinize emin misiniz?')) {
+            fetch(`/Logs/@Model.Id/resolve`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ resolvedBy: 'Admin' })
+            })
+            .then(response => response.json())
+            .then(data => {
+                location.reload();
+            })
+            .catch(error => {
+                alert('Bir hata oluştu: ' + error);
+            });
+        }
+    }
+</script>
+}
