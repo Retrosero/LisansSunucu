@@ -90,6 +90,9 @@ app.UseCors();
 app.UseStaticFiles();
 app.UseRouting();
 app.MapControllers();
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Dashboard}/{action=Index}/{id?}");
 
 Console.WriteLine("═══════════════════════════════════════════════════════════════");
 Console.WriteLine("  Lisans Sunucusu API");
