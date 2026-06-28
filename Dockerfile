@@ -8,12 +8,9 @@ COPY ["src/LisansSunucu.Api/LisansSunucu.Api.csproj", "src/LisansSunucu.Api/"]
 RUN dotnet restore "src/LisansSunucu.Api/LisansSunucu.Api.csproj"
 COPY . .
 WORKDIR "/src/src/LisansSunucu.Api"
-RUN dotnet build "LisansSunucu.Api.csproj" -c Release -o /app/build
-
-FROM build AS publish
 RUN dotnet publish "LisansSunucu.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "LisansSunucu.Api.dll"]
