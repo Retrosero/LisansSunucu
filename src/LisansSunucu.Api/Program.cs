@@ -5,14 +5,16 @@ using LisansSunucu.Api.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Database
+Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "data"));
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
-    ?? "Data Source=lisans_sunucu.db";
+    ?? "Data Source=data/lisans_sunucu.db";
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(connectionString));
 
 // Services
 builder.Services.AddScoped<ILicenseService, LicenseService>();
 builder.Services.AddScoped<IApiKeyService, ApiKeyService>();
+builder.Services.AddScoped<LisansSunucu.Api.Filters.ApiKeyAuthorizationFilter>();
 builder.Services.AddScoped<ILogService, LogService>();
 
 // MVC + API
@@ -71,12 +73,11 @@ using (var scope = app.Services.CreateScope())
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     
     // Veritabanını sıfırla (development için)
-    context.Database.EnsureDeleted();
     context.Database.EnsureCreated();
     Console.WriteLine("  [DB] Veritabanı sıfırlandı!");
     
     // Seed data
-    SeedData(context);
+    if (app.Environment.IsDevelopment() && !context.Companies.Any()) SeedData(context);
 }
 
 // Configure the HTTP request pipeline
@@ -86,6 +87,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.UseCors();
 app.UseStaticFiles();
 app.UseRouting();
